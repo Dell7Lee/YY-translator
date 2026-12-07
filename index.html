@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英中翻譯與生字複習本（雲端帳戶版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center;
+    }
+    .container { width: 100%; max-width: 820px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+    }
+    h1 { font-size: 1.5rem; margin: 0; color: var(--accent); }
+    .account-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 10px; font-size: 0.88rem;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn {
+      flex: 1; min-width: 110px; padding: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); border-radius: 8px;
+      cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .panel {
+      display: none; background: var(--card); padding: 20px;
+      border-radius: 12px; border: 1px solid var(--border);
+    }
+    .panel.active { display: block; }
+    textarea, input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 1rem; margin-bottom: 12px;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      padding: 8px 14px; border: none; border-radius: 8px; cursor: pointer;
+      font-weight: 600; font-size: 0.92rem;
+    }
+    .btn-sm { padding: 4px 10px; font-size: 0.82rem; border-radius: 6px; }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-success { background: var(--success); color: #0f172a; }
+    .btn-warning { background: var(--warning); color: #0f172a; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .result-box {
+      margin-top: 16px; padding: 16px; background: #0f172a; border-radius: 8px;
+      border-left: 4px solid var(--accent); min-height: 70px;
+    }
+    .token-cloud {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+    }
+    .token-box {
+      display: inline-flex; align-items: center; padding: 4px 10px;
+      border-radius: 8px; border: 2px solid; font-weight: 600; font-size: 0.98rem;
+      cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease;
+      user-select: none;
+    }
+    .token-box:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+    .token-box.selected { box-shadow: 0 0 0 2px #ffffff, 0 4px 14px rgba(0, 0, 0, 0.5); transform: translateY(-2px); }
+    .punct-text { color: var(--muted); font-weight: 700; padding: 0 2px; font-size: 1rem; }
+    .word-detail-box {
+      margin-top: 14px; padding: 16px; background: #0f172a;
+      border-radius: 10px; border: 1px solid var(--border);
+    }
+    .detail-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .phonetic-line {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin: 8px 0 12px; color: var(--accent); font-size: 0.98rem;
+    }
+    .pos-tag {
+      font-size: 0.78rem; padding: 2px 8px; border-radius: 999px;
+      background: #1e293b; border: 1px solid var(--border); color: var(--muted);
+    }
+    .examples-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .examples-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .example-item {
+      background: #1e293b; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 8px;
+    }
+    .example-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 6px;
+    }
+    .grammar-label {
+      font-size: 0.75rem; font-weight: 700; padding: 2px 8px;
+      border-radius: 6px; background: rgba(56, 189, 248, 0.16); color: var(--accent);
+    }
+    .example-en { font-size: 0.96rem; color: var(--text); }
+    .example-zh { font-size: 0.88rem; color: var(--muted); margin-top: 3px; }
+    .word-item {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 14px 10px; border-bottom: 1px solid var(--border); gap: 12px;
+    }
+    .word-item:last-child { border-bottom: none; }
+    .badge {
+      font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
+      background: var(--warning); color: #0f172a; font-weight: bold; margin-left: 6px;
+    }
+    .badge.mastered { background: var(--success); }
+    .flashcard {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 12px;
+      padding: 32px 20px; text-align: center; cursor: pointer; min-height: 220px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      margin-bottom: 16px;
+    }
+    .flashcard h2 { margin: 0 0 8px; font-size: 1.7rem; }
+    .flashcard .card-phonetic { color: var(--accent); margin-bottom: 12px; font-size: 1rem; }
+    .flashcard p { color: var(--muted); margin: 4px 0; }
+    .card-examples { margin-top: 14px; text-align: left; width: 100%; max-width: 620px; font-size: 0.88rem; color: var(--text); }
+    .auth-box { max-width: 440px; margin: 12px auto; background: #0f172a; padding: 20px; border-radius: 10px; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <h1>英中翻譯與生字複習本</h1>
+    <div class="account-bar" id="accountBar">
+      <span id="userStatusText" style="color: var(--muted);">尚未登入（本機模式）</span>
+      <button class="btn-primary btn-sm" id="openAuthBtn" onclick="switchTab('account')">登入 / 註冊</button>
+      <button class="btn-ghost btn-sm" id="logoutBtn" style="display:none;" onclick="signOutUser()">登出</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('translate')">翻譯與記錄</button>
+    <button class="tab-btn" onclick="switchTab('list')">生字庫 (<span id="count">0</span>)</button>
+    <button class="tab-btn" onclick="switchTab('review')">字卡複習</button>
+    <button class="tab-btn" onclick="switchTab('account')">👤 帳戶同步</button>
+  </div>
+
+  <!-- 1. 翻譯面板 -->
+  <div id="tab-translate" class="panel active">
+    <textarea id="sourceText" rows="3" placeholder="輸入或貼上英文單字或句子，將自動翻譯..." oninput="handleAutoTranslate()"></textarea>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="translateText()">立即翻譯</button>
+      <button class="btn-ghost" onclick="speakText(document.getElementById('sourceText').value, 0.6)">🔊 0.6x</button>
+      <button class="btn-ghost" onclick="speakText(document.getElementById('sourceText').value, 0.8)">🔊 朗讀原文 (0.8x)</button>
+      <button class="btn-ghost" onclick="speakText(document.getElementById('sourceText').value, 1.0)">🔊 1.0x</button>
+      <button class="btn-ghost" onclick="clearInput()">清除</button>
+    </div>
+
+    <div class="result-box" id="resultBox">
+      <span style="color: var(--muted);">輸入英文單字或句子後會自動顯示翻譯、音標與文法例句...</span>
+    </div>
+
+    <div id="tokenDetailArea"></div>
+
+    <div class="btn-row" style="margin-top: 12px;">
+      <button class="btn-success" onclick="saveWord()">＋ 加入目前查詢內容至生字庫</button>
+    </div>
+  </div>
+
+  <!-- 2. 生字庫面板 -->
+  <div id="tab-list" class="panel">
+    <div class="btn-row" style="margin-bottom: 12px;">
+      <input type="text" id="searchInput" placeholder="搜尋單字、音標、中文或例句..." oninput="renderList()" style="margin-bottom:0; flex:1;" />
+      <button class="btn-ghost" onclick="refreshFromCloud()">🔄 重新同步</button>
+    </div>
+    <div id="wordList"></div>
+  </div>
+
+  <!-- 3. 複習面板 -->
+  <div id="tab-review" class="panel">
+    <div class="flashcard" onclick="flipCard()">
+      <h2 id="cardFront">點擊開始複習</h2>
+      <div class="card-phonetic" id="cardPhonetic"></div>
+      <p id="cardBack">點擊卡片顯示翻譯與例句</p>
+      <div class="card-examples" id="cardExamples"></div>
+    </div>
+    <div class="btn-row" style="justify-content: center;">
+      <button class="btn-ghost" onclick="speakCurrentCard()">🔊 發音單字</button>
+      <button class="btn-warning" onclick="markCard(false)">還不熟 (稍後再練)</button>
+      <button class="btn-success" onclick="markCard(true)">已記熟</button>
+    </div>
+  </div>
+
+  <!-- 4. 帳戶與雲端同步面板 -->
+  <div id="tab-account" class="panel">
+    <div class="auth-box">
+      <h3 style="margin-top:0; color: var(--accent);">帳戶登入與註冊</h3>
+      <p style="font-size: 0.86rem; color: var(--muted); margin-top: 0;">
+        登入後，你的生字、音標、文法例句與熟記狀態會自動存入雲端資料庫，電腦與手機登入同一帳號即可同步。
+      </p>
+      <input type="email" id="authEmail" placeholder="輸入電子郵件 (Email)" />
+      <input type="password" id="authPassword" placeholder="輸入密碼（至少 6 位）" />
+      <div class="btn-row">
+        <button class="btn-primary" onclick="signInUser()">登入</button>
+        <button class="btn-success" onclick="signUpUser()">註冊新帳號</button>
+      </div>
+      <div id="authMsg" style="margin-top: 12px; font-size: 0.88rem; color: var(--muted);"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 請替換為你的 Supabase 專案設定
+  const SUPABASE_URL = 'https://puesqdhaefitoagsmnfv.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_b-lAlbrpFPfewpWKG_Rmmw_SezBL4vq';
+
+  const DEFAULT_SPEECH_RATE = 0.8;
+  const COLOR_PALETTE = [
+    { border: '#38bdf8', bg: 'rgba(56, 189, 248, 0.16)', text: '#bae6fd' },
+    { border: '#a78bfa', bg: 'rgba(167, 139, 250, 0.16)', text: '#ddd6fe' },
+    { border: '#34d399', bg: 'rgba(52, 211, 153, 0.16)', text: '#a7f3d0' },
+    { border: '#fbbf24', bg: 'rgba(251, 191, 36, 0.16)', text: '#fde68a' },
+    { border: '#f472b6', bg: 'rgba(244, 114, 182, 0.16)', text: '#fbcfe8' },
+    { border: '#fb923c', bg: 'rgba(251, 146, 60, 0.16)', text: '#fed7aa' }
+  ];
+  const KNOWN_MULTIWORD_PHRASES = [
+    'Hong Kong', 'Kowloon City', 'New Territories', 'New York', 'Los Angeles',
+    'San Francisco', 'United States', 'United Kingdom', 'European Union',
+    'Mainland China', 'Macau SAR', 'Artificial Intelligence', 'Machine Learning',
+    'Smart Contract', 'Cyber Security', 'Anti-Money Laundering',
+    'Law Enforcement', 'Financial Institution'
+  ];
+
+  const hasSupabaseConfig =
+    !SUPABASE_URL.includes('YOUR_PROJECT_ID') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+  const sbClient = hasSupabaseConfig ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+  let currentUser = null;
+  let vocab = JSON.parse(localStorage.getItem('en_zh_vocab') || '[]');
+  let currentTranslation = '';
+  let currentPhonetic = '';
+  let currentPartsOfSpeech = [];
+  let currentExamples = [];
+  let lastTranslatedText = '';
+  let debounceTimer = null;
+  let reviewQueue = [];
+  let currentCard = null;
+  let isFlipped = false;
+  let activeTokenDetail = null;
+  const wordLookupCache = new Map();
+
+  function escapeAttr(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;').replace(/'/g, '&#39;')
+      .replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function updateCountUI() {
+    document.getElementById('count').innerText = vocab.length;
+    localStorage.setItem('en_zh_vocab', JSON.stringify(vocab));
+  }
+
+  function updateAuthUI() {
+    const statusEl = document.getElementById('userStatusText');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const openAuthBtn = document.getElementById('openAuthBtn');
+    if (currentUser) {
+      statusEl.style.color = 'var(--success)';
+      statusEl.innerText = `已登入：${currentUser.email}`;
+      logoutBtn.style.display = 'inline-block';
+      openAuthBtn.style.display = 'none';
+    } else {
+      statusEl.style.color = 'var(--muted)';
+      statusEl.innerText = hasSupabaseConfig ? '尚未登入（本機模式）' : '尚未設定 Supabase 金鑰';
+      logoutBtn.style.display = 'none';
+      openAuthBtn.style.display = 'inline-block';
+    }
+  }
+
+  async function initAuth() {
+    updateAuthUI();
+    updateCountUI();
+    if (!sbClient) return;
+
+    const { data: { session } } = await sbClient.auth.getSession();
+    currentUser = session?.user || null;
+    updateAuthUI();
+    if (currentUser) {
+      await refreshFromCloud();
+    }
+
+    sbClient.auth.onAuthStateChange(async (_event, session) => {
+      currentUser = session?.user || null;
+      updateAuthUI();
+      if (currentUser) {
+        await refreshFromCloud();
+      }
+    });
+  }
+
+  async function signUpUser() {
+    if (!sbClient) return alert('請先在程式碼填入 SUPABASE_URL 與 SUPABASE_ANON_KEY');
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const msgEl = document.getElementById('authMsg');
+    if (!email || password.length < 6) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = '請輸入有效 Email 與至少 6 位密碼。';
+      return;
+    }
+    const { error } = await sbClient.auth.signUp({ email, password });
+    if (error) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = `註冊失敗：${error.message}`;
+    } else {
+      msgEl.style.color = 'var(--success)';
+      msgEl.innerText = '註冊成功！若系統要求信箱驗證，請先收信確認後再登入。';
+    }
+  }
+
+  async function signInUser() {
+    if (!sbClient) return alert('請先在程式碼填入 SUPABASE_URL 與 SUPABASE_ANON_KEY');
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const msgEl = document.getElementById('authMsg');
+    const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+    if (error) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = `登入失敗：${error.message}`;
+    } else {
+      currentUser = data.user;
+      updateAuthUI();
+      msgEl.style.color = 'var(--success)';
+      msgEl.innerText = '登入成功，正在同步雲端生字庫...';
+      await refreshFromCloud();
+      switchTab('translate');
+    }
+  }
+
+  async function signOutUser() {
+    if (!sbClient) return;
+    await sbClient.auth.signOut();
+    currentUser = null;
+    updateAuthUI();
+  }
+
+  async function refreshFromCloud() {
+    if (!sbClient || !currentUser) return;
+    const { data, error } = await sbClient
+      .from('vocab_items')
+      .select('*')
+      .eq('user_id', currentUser.id)
+      .order('updated_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      vocab = data.map(row => ({
+        id: row.id,
+        en: row.en,
+        zh: row.zh,
+        phonetic: row.phonetic,
+        partsOfSpeech: row.parts_of_speech || [],
+        examples: row.examples || [],
+        mastered: Boolean(row.mastered),
+        updatedAt: Number(row.updated_at) || Date.now()
+      }));
+      updateCountUI();
+      renderList();
+    }
+  }
+
+  async function persistVocabItem(item) {
+    const now = Date.now();
+    const normalized = { ...item, updatedAt: now };
+    const idx = vocab.findIndex(v => v.en.toLowerCase() === normalized.en.toLowerCase());
+    if (idx >= 0) {
+      vocab[idx] = { ...vocab[idx], ...normalized };
+    } else {
+      vocab.unshift(normalized);
+    }
+    updateCountUI();
+
+    if (sbClient && currentUser) {
+      const payload = {
+        user_id: currentUser.id,
+        en: normalized.en,
+        zh: normalized.zh || '',
+        phonetic: normalized.phonetic || '',
+        parts_of_speech: normalized.partsOfSpeech || [],
+        examples: normalized.examples || [],
+        mastered: Boolean(normalized.mastered),
+        updated_at: now
+      };
+      const { error } = await sbClient
+        .from('vocab_items')
+        .upsert(payload, { onConflict: 'user_id,en' });
+      if (!error) {
+        await refreshFromCloud();
+      }
+    }
+  }
+
+  async function deleteWord(id) {
+    const target = vocab.find(item => item.id === id);
+    vocab = vocab.filter(item => item.id !== id);
+    updateCountUI();
+    renderList();
+
+    if (sbClient && currentUser && target) {
+      await sbClient
+        .from('vocab_items')
+        .delete()
+        .eq('user_id', currentUser.id)
+        .eq('en', target.en);
+    }
+  }
+
+  async function copyExampleText(btn, text) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+    }
+    const originalText = btn.innerText;
+    btn.innerText = '✓ 已複製';
+    btn.style.borderColor = 'var(--success)';
+    btn.style.color = 'var(--success)';
+    setTimeout(() => {
+      btn.innerText = originalText;
+      btn.style.borderColor = '';
+      btn.style.color = '';
+    }, 1400);
+  }
+
+  function switchTab(tab) {
+    const keys = ['translate', 'list', 'review', 'account'];
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', keys[i] === tab);
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    if (tab === 'list') renderList();
+    if (tab === 'review') initReview();
+  }
+
+  function handleAutoTranslate() {
+    clearTimeout(debounceTimer);
+    const text = document.getElementById('sourceText').value.trim();
+    const resultBox = document.getElementById('resultBox');
+    if (!text) {
+      resetCurrentAnalysis();
+      document.getElementById('tokenDetailArea').innerHTML = '';
+      resultBox.innerHTML = '<span style="color: var(--muted);">輸入英文單字或句子後會自動顯示翻譯、音標與文法例句...</span>';
+      return;
+    }
+    resultBox.innerHTML = '<span style="color: var(--muted);">等待輸入完成...</span>';
+    debounceTimer = setTimeout(() => translateText(), 600);
+  }
+
+  function resetCurrentAnalysis() {
+    currentTranslation = '';
+    currentPhonetic = '';
+    currentPartsOfSpeech = [];
+    currentExamples = [];
+    lastTranslatedText = '';
+    activeTokenDetail = null;
+  }
+
+  function clearInput() {
+    clearTimeout(debounceTimer);
+    document.getElementById('sourceText').value = '';
+    resetCurrentAnalysis();
+    document.getElementById('tokenDetailArea').innerHTML = '';
+    document.getElementById('resultBox').innerHTML = '<span style="color: var(--muted);">輸入英文單字或句子後會自動顯示翻譯、音標與文法例句...</span>';
+  }
+
+  function isSingleWordOrPhrase(text) {
+    return /^[A-Za-z]+(?:(?:[-']|[ \t]+)[A-Za-z]+)*$/.test(text.trim());
+  }
+
+  function buildPhraseRegex() {
+    const sorted = [...KNOWN_MULTIWORD_PHRASES].sort((a, b) => b.length - a.length);
+    const escaped = sorted.map(p =>
+      p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+    );
+    return new RegExp(`\\b(?:${escaped.join('|')})\\b`, 'gi');
+  }
+
+  const MULTIWORD_REGEX = buildPhraseRegex();
+
+  function tokenizeSentence(sentence) {
+    const tokens = [];
+    let lastIndex = 0;
+    let wordIndex = 0;
+    MULTIWORD_REGEX.lastIndex = 0;
+    let match;
+
+    function pushSubTokens(segment) {
+      const parts = segment.match(/[A-Za-z]+(?:[-'][A-Za-z]+)*|[^\sA-Za-z]+/g) || [];
+      for (const raw of parts) {
+        if (/^[A-Za-z]+(?:[-'][A-Za-z]+)*$/.test(raw)) {
+          const color = COLOR_PALETTE[wordIndex % COLOR_PALETTE.length];
+          wordIndex += 1;
+          tokens.push({ type: 'word', raw, clean: raw.toLowerCase(), color });
+        } else {
+          tokens.push({ type: 'punct', raw });
+        }
+      }
+    }
+
+    while ((match = MULTIWORD_REGEX.exec(sentence)) !== null) {
+      if (match.index > lastIndex) pushSubTokens(sentence.slice(lastIndex, match.index));
+      const normalizedPhrase = match[0].replace(/\s+/g, ' ');
+      const color = COLOR_PALETTE[wordIndex % COLOR_PALETTE.length];
+      wordIndex += 1;
+      tokens.push({ type: 'word', raw: normalizedPhrase, clean: normalizedPhrase.toLowerCase(), color });
+      lastIndex = MULTIWORD_REGEX.lastIndex;
+    }
+    if (lastIndex < sentence.length) pushSubTokens(sentence.slice(lastIndex));
+    return tokens;
+  }
+
+  function getVerbForms(word) {
+    const w = word.toLowerCase();
+    if (w.endsWith('e')) return { past: w + 'd', participle: w + 'd', ing: w.slice(0, -1) + 'ing' };
+    if (/[^aeiou][aeiou][^aeiouwxy]$/.test(w) && w.length <= 5) {
+      const last = w.slice(-1);
+      return { past: w + last + 'ed', participle: w + last + 'ed', ing: w + last + 'ing' };
+    }
+    if (w.endsWith('y') && !/[aeiou]y$/.test(w)) {
+      const stem = w.slice(0, -1);
+      return { past: stem + 'ied', participle: stem + 'ied', ing: w + 'ing' };
+    }
+    return { past: w + 'ed', participle: w + 'ed', ing: w + 'ing' };
+  }
+
+  function buildGrammarExamples(word, dictData) {
+    const examples = [];
+    const seenEn = new Set();
+    function addEx(grammarType, en, zh = '') {
+      const cleanEn = en.trim();
+      if (!cleanEn || seenEn.has(cleanEn.toLowerCase())) return;
+      seenEn.add(cleanEn.toLowerCase());
+      examples.push({ grammar: grammarType, en: cleanEn, zh });
+    }
+    if (Array.isArray(dictData) && dictData[0]?.meanings) {
+      for (const meaning of dictData[0].meanings) {
+        const pos = meaning.partOfSpeech || '用法';
+        for (const def of meaning.definitions || []) {
+          if (def.example) {
+            addEx(`${pos} 句型`, def.example, '');
+            break;
+          }
+        }
+        if (examples.length >= 3) break;
+      }
+    }
+    const hasSpace = /\s/.test(word.trim());
+    const forms = getVerbForms(word);
+    const primaryPos = (dictData?.[0]?.meanings?.[0]?.partOfSpeech || (hasSpace ? 'proper noun' : '')).toLowerCase();
+
+    if (primaryPos === 'proper noun' || hasSpace) {
+      addEx('專有名詞作地點／主詞', `${word} is an important hub for trade and finance.`, `${word} 是貿易與金融的重要樞紐。`);
+      addEx('介系詞片語（in / from）', `They arrived in ${word} earlier this morning.`, `他們今天稍早在 ${word} 抵達。`);
+      addEx('疑問句用法', `Have you ever visited ${word} before?`, `你以前去過 ${word} 嗎？`);
+    } else if (primaryPos === 'adjective') {
+      addEx('形容詞 + 名詞', `It is a ${word} choice for the team.`, '這對團隊來說是一個堅韌／合適的選擇。');
+      addEx('Be動詞 + 形容詞（疑問句）', `Is the system still ${word} under heavy load?`, '系統在高負載下是否依然穩定／有韌性？');
+      addEx('副詞 + 形容詞（程度強化）', `They remained remarkably ${word} during the crisis.`, '他們在危機期間依然保持著極高的韌性。');
+    } else if (primaryPos === 'noun') {
+      addEx('名詞作受詞（肯定句）', `We need to analyze the ${word} carefully.`, '我們需要仔細分析這個要素／情況。');
+      addEx('名詞作主詞（疑問句）', `Does this ${word} affect the final result?`, '這項因素會影響最終結果嗎？');
+      addEx('介系詞片語（過去式語境）', `In that case, the ${word} changed overnight.`, '在那個案例中，情況在一夜之間改變了。');
+    } else if (primaryPos === 'verb') {
+      addEx('一般現在式（肯定句）', `They ${word} this process every week.`, '他們每週都會執行這個流程。');
+      addEx('一般過去式（過去時間）', `She ${forms.past} it before the meeting started.`, '她在會議開始前就完成了這件事。');
+      addEx('疑問句（Do / Did）', `Did you ${word} the plan as expected?`, '你有按預期執行這個計畫嗎？');
+    } else {
+      addEx('肯定句用法', `They decided to use "${word}" in this context.`, '他們決定在這個語境中使用這個詞。');
+      addEx('疑問句用法', `How would you apply "${word}" in a sentence?`, '你會在句子中如何使用這個詞？');
+      addEx('否定／對比句型', `It is not merely about "${word}", but also timing.`, '這不只是關乎這個詞本身，也關乎時機。');
+    }
+    return examples.slice(0, 3);
+  }
+
+  function renderExampleCardsHtml(examples, stopPropagation = false) {
+    const clickGuard = stopPropagation ? 'onclick="event.stopPropagation()"' : '';
+    return examples.map(ex => `
+      <div class="example-item" ${clickGuard}>
+        <div class="example-header">
+          <span class="grammar-label">${escapeAttr(ex.grammar)}</span>
+          <div class="btn-row">
+            <button class="btn-ghost btn-sm" onclick="copyExampleText(this, '${escapeAttr(ex.en)}')">📋 複製</button>
+            <button class="btn-ghost btn-sm" onclick="speakText('${escapeAttr(ex.en)}')">🔊 朗讀</button>
+          </div>
+        </div>
+        <div class="example-en">${escapeAttr(ex.en)}</div>
+        ${ex.zh ? `<div class="example-zh">${escapeAttr(ex.zh)}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  async function lookupSingleWordInfo(word) {
+    const key = word.toLowerCase();
+    if (wordLookupCache.has(key)) return wordLookupCache.get(key);
+
+    const transPromise = fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-TW`)
+      .then(r => r.json()).catch(() => null);
+    const dictPromise = /\s/.test(word.trim())
+      ? Promise.resolve(null)
+      : fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(key)}`)
+          .then(r => (r.ok ? r.json() : null)).catch(() => null);
+
+    const [transData, dictData] = await Promise.all([transPromise, dictPromise]);
+    const entry = Array.isArray(dictData) ? dictData[0] : null;
+    const zh = transData?.responseData?.translatedText || '';
+    const phonetic = entry?.phonetic || entry?.phonetics?.find(p => p.text)?.text || '';
+    const partsOfSpeech = entry?.meanings?.map(m => m.partOfSpeech).filter(Boolean) || [];
+    const rawExamples = buildGrammarExamples(word, dictData);
+
+    const examples = await Promise.all(
+      rawExamples.map(async ex => {
+        if (ex.zh) return ex;
+        try {
+          const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(ex.en)}&langpair=en|zh-TW`);
+          const d = await r.json();
+          return { ...ex, zh: d?.responseData?.translatedText || '' };
+        } catch {
+          return ex;
+        }
+      })
+    );
+
+    const info = { word, zh, phonetic, partsOfSpeech, examples };
+    wordLookupCache.set(key, info);
+    return info;
+  }
+
+  async function translateText() {
+    const text = document.getElementById('sourceText').value.trim();
+    if (!text || text === lastTranslatedText) return;
+    const resultBox = document.getElementById('resultBox');
+    document.getElementById('tokenDetailArea').innerHTML = '';
+    activeTokenDetail = null;
+    resultBox.innerHTML = '<span style="color: var(--accent);">翻譯與分析詞語中...</span>';
+
+    try {
+      const singleMode = isSingleWordOrPhrase(text);
+      const transData = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|zh-TW`)
+        .then(r => r.json());
+      if (document.getElementById('sourceText').value.trim() !== text) return;
+
+      currentTranslation = transData?.responseData?.translatedText || '';
+      lastTranslatedText = text;
+
+      if (singleMode) {
+        const info = await lookupSingleWordInfo(text);
+        if (document.getElementById('sourceText').value.trim() !== text) return;
+        currentPhonetic = info.phonetic;
+        currentPartsOfSpeech = info.partsOfSpeech;
+        currentExamples = info.examples;
+        renderSingleWordResult();
+      } else {
+        currentPhonetic = '';
+        currentPartsOfSpeech = [];
+        currentExamples = [];
+        renderSentenceResult(text);
+      }
+    } catch {
+      resultBox.innerHTML = `<span style="color: var(--danger);">翻譯失敗，請檢查網路連線。</span>`;
+    }
+  }
+
+  function renderSingleWordResult() {
+    const resultBox = document.getElementById('resultBox');
+    const posHtml = currentPartsOfSpeech.map(pos => `<span class="pos-tag">${escapeAttr(pos)}</span>`).join(' ');
+    const phoneticHtml = (currentPhonetic || posHtml)
+      ? `<div class="phonetic-line">
+           ${currentPhonetic ? `<span>音標：<strong>${escapeAttr(currentPhonetic)}</strong></span>` : ''}
+           ${posHtml}
+         </div>`
+      : '';
+    const examplesHtml = currentExamples.length > 0
+      ? `<div class="examples-box">
+           <div class="examples-title">不同文法例句</div>
+           ${renderExampleCardsHtml(currentExamples, false)}
+         </div>`
+      : '';
+    resultBox.innerHTML = `<div><strong>${escapeAttr(currentTranslation)}</strong></div>${phoneticHtml}${examplesHtml}`;
+  }
+
+  function renderSentenceResult(sentence) {
+    const resultBox = document.getElementById('resultBox');
+    const tokens = tokenizeSentence(sentence);
+    const tokensHtml = tokens.map((tok, idx) => {
+      if (tok.type === 'punct') return `<span class="punct-text">${escapeAttr(tok.raw)}</span>`;
+      return `
+        <span
+          class="token-box"
+          data-token-idx="${idx}"
+          style="border-color: ${tok.color.border}; background: ${tok.color.bg}; color: ${tok.color.text};"
+          onclick="selectSentenceToken(this, '${escapeAttr(tok.raw)}', '${tok.color.border}')"
+        >${escapeAttr(tok.raw)}</span>
+      `;
+    }).join('');
+
+    resultBox.innerHTML = `
+      <div><strong>${escapeAttr(currentTranslation)}</strong></div>
+      <div style="margin-top: 12px; font-size: 0.85rem; color: var(--muted);">
+        點擊下方彩色詞語框，查看該單字或詞組的翻譯、音標與不同文法例句：
+      </div>
+      <div class="token-cloud">${tokensHtml}</div>
+    `;
+  }
+
+  async function selectSentenceToken(el, word, accentColor) {
+    document.querySelectorAll('.token-box.selected').forEach(node => node.classList.remove('selected'));
+    el.classList.add('selected');
+    const detailArea = document.getElementById('tokenDetailArea');
+    detailArea.innerHTML = `
+      <div class="word-detail-box" style="border-left: 4px solid ${accentColor};">
+        <span style="color: var(--accent);">正在查詢「${escapeAttr(word)}」的翻譯、音標與文法例句...</span>
+      </div>
+    `;
+    const info = await lookupSingleWordInfo(word);
+    activeTokenDetail = info;
+    const posHtml = (info.partsOfSpeech || []).map(pos => `<span class="pos-tag">${escapeAttr(pos)}</span>`).join(' ');
+    const examplesHtml = (info.examples || []).length > 0
+      ? `<div class="examples-box">
+           <div class="examples-title">「${escapeAttr(info.word)}」不同文法例句</div>
+           ${renderExampleCardsHtml(info.examples, false)}
+         </div>`
+      : '';
+    detailArea.innerHTML = `
+      <div class="word-detail-box" style="border-left: 4px solid ${accentColor};">
+        <div class="detail-header">
+          <div>
+            <strong style="font-size: 1.25rem; color: ${accentColor};">${escapeAttr(info.word)}</strong>
+            <span style="margin-left: 10px; font-size: 1.05rem;">${escapeAttr(info.zh || '查無翻譯')}</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn-ghost btn-sm" onclick="speakText('${escapeAttr(info.word)}')">🔊 發音</button>
+            <button class="btn-success btn-sm" onclick="saveActiveTokenToVocab()">＋ 存入生字庫</button>
+          </div>
+        </div>
+        <div class="phonetic-line">
+          <span>音標：<strong>${escapeAttr(info.phonetic || (/\s/.test(info.word) ? '複合詞組（點擊右側發音聆聽）' : '無音標資料'))}</strong></span>
+          ${posHtml}
+        </div>
+        ${examplesHtml}
+      </div>
+    `;
+  }
+
+  async function saveActiveTokenToVocab() {
+    if (!activeTokenDetail || !activeTokenDetail.word) return;
+    await persistVocabItem({
+      id: Date.now(),
+      en: activeTokenDetail.word,
+      zh: activeTokenDetail.zh || '',
+      phonetic: activeTokenDetail.phonetic || '',
+      partsOfSpeech: activeTokenDetail.partsOfSpeech || [],
+      examples: activeTokenDetail.examples || [],
+      mastered: false
+    });
+    alert(`已儲存「${activeTokenDetail.word}」至生字庫！`);
+  }
+
+  function speakText(text, explicitRate) {
+    if (!text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'en-US';
+    utter.rate = (explicitRate === 0.6 || explicitRate === 1.0) ? explicitRate : DEFAULT_SPEECH_RATE;
+    window.speechSynthesis.speak(utter);
+  }
+
+  async function saveWord() {
+    const en = document.getElementById('sourceText').value.trim();
+    if (!en || !currentTranslation) {
+      alert('請先輸入內容並等待翻譯完成！');
+      return;
+    }
+    await persistVocabItem({
+      id: Date.now(),
+      en,
+      zh: currentTranslation,
+      phonetic: currentPhonetic,
+      partsOfSpeech: currentPartsOfSpeech,
+      examples: currentExamples,
+      mastered: false
+    });
+    alert('已儲存至生字庫！');
+  }
+
+  function renderList() {
+    const kw = document.getElementById('searchInput').value.toLowerCase();
+    const listEl = document.getElementById('wordList');
+    const filtered = vocab.filter(item =>
+      item.en.toLowerCase().includes(kw) ||
+      item.zh.toLowerCase().includes(kw) ||
+      (item.phonetic || '').toLowerCase().includes(kw) ||
+      (item.examples || []).some(e => e.en.toLowerCase().includes(kw) || (e.zh || '').toLowerCase().includes(kw))
+    );
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--muted); text-align:center;">尚無符合的紀錄</p>';
+      return;
+    }
+    listEl.innerHTML = filtered.map(item => {
+      const exList = (item.examples || []).map(ex => `
+        <div style="margin-top:6px; padding-left:10px; border-left:2px solid var(--border); font-size:0.86rem;">
+          <span style="color:var(--accent);">[${escapeAttr(ex.grammar)}]</span> ${escapeAttr(ex.en)}
+          <button class="btn-ghost btn-sm" style="margin-left:6px;" onclick="copyExampleText(this, '${escapeAttr(ex.en)}')">📋</button>
+          <button class="btn-ghost btn-sm" style="margin-left:4px;" onclick="speakText('${escapeAttr(ex.en)}')">🔊</button>
+          ${ex.zh ? `<div style="color:var(--muted);">${escapeAttr(ex.zh)}</div>` : ''}
+        </div>
+      `).join('');
+
+      return `
+        <div class="word-item">
+          <div style="flex:1;">
+            <div>
+              <strong>${escapeAttr(item.en)}</strong>
+              ${item.phonetic ? `<span style="color:var(--accent); margin-left:8px; font-size:0.9rem;">${escapeAttr(item.phonetic)}</span>` : ''}
+              <span class="badge ${item.mastered ? 'mastered' : ''}">${item.mastered ? '已熟記' : '待複習'}</span>
+            </div>
+            <div style="color:var(--text); margin-top:4px;">${escapeAttr(item.zh)}</div>
+            ${exList}
+          </div>
+          <div class="btn-row">
+            <button class="btn-ghost" onclick="speakText('${escapeAttr(item.en)}')">🔊</button>
+            <button class="btn-danger" onclick="deleteWord('${escapeAttr(item.id)}')">刪除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function initReview() {
+    const unmastered = vocab.filter(i => !i.mastered);
+    const mastered = vocab.filter(i => i.mastered);
+    reviewQueue = [...unmastered, ...mastered];
+    nextCard();
+  }
+
+  function nextCard() {
+    isFlipped = false;
+    document.getElementById('cardExamples').innerHTML = '';
+    if (reviewQueue.length === 0) {
+      document.getElementById('cardFront').innerText = '生字庫是空的';
+      document.getElementById('cardPhonetic').innerText = '';
+      document.getElementById('cardBack').innerText = '請先前往「翻譯與記錄」新增單字';
+      currentCard = null;
+      return;
+    }
+    currentCard = reviewQueue[0];
+    document.getElementById('cardFront').innerText = currentCard.en;
+    document.getElementById('cardPhonetic').innerText = currentCard.phonetic || '';
+    document.getElementById('cardBack').innerText = '（點擊卡片查看中文翻譯與例句）';
+  }
+
+  function flipCard() {
+    if (!currentCard) return;
+    isFlipped = !isFlipped;
+    const exEl = document.getElementById('cardExamples');
+    if (isFlipped) {
+      document.getElementById('cardBack').innerText = currentCard.zh;
+      exEl.innerHTML = Array.isArray(currentCard.examples) ? renderExampleCardsHtml(currentCard.examples, true) : '';
+    } else {
+      document.getElementById('cardBack').innerText = '（點擊卡片查看中文翻譯與例句）';
+      exEl.innerHTML = '';
+    }
+  }
+
+  function speakCurrentCard() {
+    if (currentCard) speakText(currentCard.en);
+  }
+
+  async function markCard(mastered) {
+    if (!currentCard) return;
+    await persistVocabItem({ ...currentCard, mastered });
+    reviewQueue.shift();
+    if (!mastered) reviewQueue.push(currentCard);
+    nextCard();
+  }
+
+  initAuth();
+</script>
+</body>
+</html>
